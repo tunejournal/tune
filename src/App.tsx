@@ -562,50 +562,24 @@ const AIScreen = ({ history, onRefreshHistory }: { history: any[], onRefreshHist
     setIsLoading(true);
     setError(null);
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-      
-      const recentHistory = history.slice(0, range);
-      const prompt = `
-        Analise o seguinte histórico recente de músicas ouvidas no Spotify.
-        Estilo da análise: ${style}.
-        
-        Músicas ouvidas recentemente:
-        ${recentHistory.map(h => `- Música: ${h.title} por ${h.artist}`).join('\n')}
-        
-        Retorne um JSON com a seguinte estrutura:
-        {
-          "feedback": "O texto da análise (curto, 2-3 frases, direto ao ponto).",
-          "keyword": "Uma palavra-chave ou frase curta que resume a vibe.",
-          "progression": "Uma string com 3 emojis que representam a progressão do humor."
-        }
-      `;
-
-      const response = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              feedback: { type: Type.STRING },
-              keyword: { type: Type.STRING },
-              progression: { type: Type.STRING },
-            },
-            required: ['feedback', 'keyword', 'progression']
-          }
-        }
+      const response = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          history,
+          style,
+          range
+        }),
       });
 
-      if (response.text) {
-        const jsonStr = response.text.replace(/```json/g, '').replace(/```/g, '').trim();
-        try {
-          setAnalysis(JSON.parse(jsonStr));
-        } catch (e) {
-          console.error("Failed to parse AI response:", jsonStr);
-          throw new Error("A resposta da IA não é um JSON válido.");
-        }
+      if (!response.ok) {
+        throw new Error('Falha na análise da IA');
       }
+
+      const data = await response.json();
+      setAnalysis(data);
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Erro ao gerar análise.');
